@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Basketball 1v1 Game</title>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #111;
+      color: white;
+    }
+
+    button, select {
+      font-size: 16px;
+      padding: 10px;
+      margin: 5px;
+    }
+
+    #meter {
+      width: 300px;
+      height: 20px;
+      background: #333;
+      margin: 20px auto;
+      position: relative;
+    }
+
+    #bar {
+      width: 10px;
+      height: 20px;
+      background: red;
+      position: absolute;
+      left: 0;
+    }
+
+    #greenZone {
+      position: absolute;
+      height: 20px;
+      background: green;
+      opacity: 0.4;
+    }
+
+    .box {
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🏀 1v1 Basketball Game</h1>
+
+<label>Difficulty: </label>
+<select id="difficulty">
+  <option value="poor">Poor Defense</option>
+  <option value="average">Average Defense</option>
+  <option value="elite">Elite Defense</option>
+</select>
+
+<button onclick="startGame()">Start Game</button>
+
+<div class="box">
+  <p>Score: <span id="score">0</span></p>
+  <p>Possession: <span id="possession">0</span>/8</p>
+  <p>Shot Clock: <span id="clock">14</span></p>
+  <p>Status: <span id="status">Choose start</span></p>
+</div>
+
+<hr>
+
+<div>
+  <button onclick="chooseAction('shoot')">Shoot (2pt)</button>
+  <button onclick="chooseAction('layup')">Layup (1pt)</button>
+  <button onclick="chooseAction('dunk')">Dunk (2pt)</button>
+  <button onclick="chooseAction('drive')">Drive</button>
+</div>
+
+<div id="meter">
+  <div id="greenZone"></div>
+  <div id="bar"></div>
+</div>
+
+<button onclick="release()">Release</button>
+
+<script>
+let score = 0;
+let possession = 0;
+let shotClock = 14;
+let interval;
+let meterInterval;
+let barPos = 0;
+let direction = 1;
+let currentAction = "";
+let gameRunning = false;
+
+function startGame() {
+  score = 0;
+  possession = 0;
+  document.getElementById("score").innerText = score;
+  document.getElementById("possession").innerText = possession;
+  nextPossession();
+}
+
+function nextPossession() {
+  if (possession >= 8 || score >= 5) {
+    endGame();
+    return;
+  }
+
+  possession++;
+  shotClock = 14;
+  document.getElementById("possession").innerText = possession;
+  document.getElementById("status").innerText = "New possession - choose action";
+
+  startClock();
+  startMeter();
+}
+
+function startClock() {
+  clearInterval(interval);
+  interval = setInterval(() => {
+    shotClock--;
+    document.getElementById("clock").innerText = shotClock;
+
+    if (shotClock <= 0) {
+      clearInterval(interval);
+      document.getElementById("status").innerText = "Shot clock violation!";
+      setTimeout(nextPossession, 1000);
+    }
+  }, 1000);
+}
+
+// 🎯 timing meter + green zone logic
+function startMeter() {
+  barPos = 0;
+  direction = 1;
+
+  let difficulty = document.getElementById("difficulty").value;
+
+  let greenSize = difficulty === "poor" ? 120 :
+                  difficulty === "average" ? 80 : 40;
+
+  let greenStart = Math.floor(Math.random() * (300 - greenSize));
+
+  document.getElementById("greenZone").style.left = greenStart + "px";
+  document.getElementById("greenZone").style.width = greenSize + "px";
+
+  clearInterval(meterInterval);
+
+  meterInterval = setInterval(() => {
+    barPos += direction * 5;
+    if (barPos >= 300 || barPos <= 0) direction *= -1;
+
+    document.getElementById("bar").style.left = barPos + "px";
+  }, 30);
+}
+
+function chooseAction(action) {
+  currentAction = action;
+  document.getElementById("status").innerText = "Selected: " + action;
+}
+
+function release() {
+  if (!currentAction) return;
+
+  clearInterval(meterInterval);
+
+  let bar = barPos;
+  let green = document.getElementById("greenZone");
+  let greenLeft = parseInt(green.style.left);
+  let greenWidth = parseInt(green.style.width);
+
+  let success = bar >= greenLeft && bar <= greenLeft + greenWidth;
+
+  let difficulty = document.getElementById("difficulty").value;
+  let blockChance = difficulty === "poor" ? 0.1 :
+                    difficulty === "average" ? 0.35 : 0.6;
+
+  let msg = "";
+
+  // DRIVE
+  if (currentAction === "drive") {
+    let blowBy = Math.random() > (difficulty === "elite" ? 0.5 : difficulty === "average" ? 0.3 : 0.1);
+
+    if (blowBy) {
+      msg = "You blew by the defender!";
+    } else {
+      msg = "Defender stopped your drive!";
+      endPossession();
+      return;
+    }
+  }
+
+  // SHOOT / LAYUP / DUNK
+  else {
+    if (!success) {
+      msg = "Missed timing!";
+      endPossession();
+      return;
+    }
+
+    if (Math.random() < blockChance && currentAction !== "layup") {
+      msg = "BLOCKED!";
+      endPossession();
+      return;
+    }
+
+    if (currentAction === "dunk") {
+      msg = "POSTER DUNK 💥 Defender fell!";
+      score += 2;
+    }
+
+    if (currentAction === "shoot") {
+      msg = "SPLASH! 2 points";
+      score += 2;
+    }
+
+    if (currentAction === "layup") {
+      msg = "Layup good";
+      score += 1;
+    }
+  }
+
+  document.getElementById("score").innerText = score;
+  document.getElementById("status").innerText = msg;
+
+  setTimeout(nextPossession, 1200);
+}
+
+function endPossession() {
+  document.getElementById("status").innerText += " | Turnover";
+  setTimeout(nextPossession, 1000);
+}
+
+function endGame() {
+  clearInterval(interval);
+  clearInterval(meterInterval);
+
+  let result = score >= 5 ? "YOU WIN 🏆" : "YOU LOSE ❌";
+
+  document.getElementById("status").innerText = "Game Over: " + result;
+}
+</script>
+
+</body>
+</html>
